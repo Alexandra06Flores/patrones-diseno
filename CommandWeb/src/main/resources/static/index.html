@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patrón Command — Control Remoto Smart Home</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #1a1b3a;
+      color: #e5e7eb;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .badge {
+      display: inline-block; background: #06b6d4; color: #fff;
+      font-size: 12px; font-weight: 700; padding: 4px 12px;
+      border-radius: 20px; letter-spacing: 1px; margin-bottom: 14px;
+    }
+    h1 { font-size: 30px; margin-bottom: 6px; }
+    .sub { color: #8b93c9; margin-bottom: 30px; font-size: 15px; }
+
+    .luces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 26px; }
+    .luz-card {
+      background: #242650; border-radius: 14px; padding: 22px 16px; text-align: center;
+      transition: all .25s;
+    }
+    .bombilla { font-size: 52px; line-height: 1; margin-bottom: 10px; filter: grayscale(1) brightness(.6); transition: all .25s; }
+    .luz-card.on .bombilla { filter: none; }
+    .luz-card.on { background: #2d3270; box-shadow: 0 0 24px rgba(252,211,77,.25); }
+    .luz-nombre { font-weight: 600; font-size: 16px; }
+    .luz-estado { font-size: 13px; color: #8b93c9; margin-top: 4px; }
+    .luz-card.on .luz-estado { color: #fcd34d; }
+
+    .botones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+    .botones .col { display: flex; flex-direction: column; gap: 8px; }
+    button {
+      border: none; border-radius: 10px; padding: 11px; font-size: 14px;
+      font-weight: 600; cursor: pointer; transition: transform .1s, opacity .2s; color: #fff;
+    }
+    button:active { transform: scale(.96); }
+    .on-btn  { background: #10b981; }
+    .off-btn { background: #475569; }
+    .undo-btn {
+      width: 100%; background: #7c3aed; padding: 14px; font-size: 15px; margin-top: 8px;
+    }
+    .undo-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .log {
+      margin-top: 24px; background: #1e1e2e; border-radius: 12px; padding: 16px 18px;
+      font-family: 'Courier New', monospace; font-size: 13.5px; min-height: 48px;
+      border-left: none;
+    }
+    .log .linea { color: #7dd3a0; }
+    .pie { margin-top: 28px; font-size: 12.5px; color: #6b7280; line-height: 1.6; }
+    code { background: #242650; padding: 1px 6px; border-radius: 4px; color: #a5f3fc; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">PATRÓN COMMAND</span>
+    <h1>🎛️ Control Remoto Smart Home</h1>
+    <p class="sub">Cada botón crea un <em>comando</em> que el control remoto ejecuta. El botón "Deshacer" usa el historial para revertir la última acción.</p>
+
+    <div class="luces" id="luces"></div>
+
+    <div class="botones" id="botones"></div>
+
+    <button class="undo-btn" id="undoBtn" onclick="undo()">↩ Deshacer última acción</button>
+
+    <div class="log" id="log"><span class="linea">Esperando una acción…</span></div>
+
+    <p class="pie">
+      Backend en Java: <code>EncenderLuz</code> / <code>ApagarLuz</code> son los comandos concretos,
+      <code>Luz</code> es el receptor y <code>ControlRemoto</code> el invoker que guarda el historial.
+      Cada clic hace una petición al servidor en <code>localhost:8080</code>.
+    </p>
+  </div>
+
+  <script>
+    const LUCES = ["Sala", "Cocina", "Cuarto"];
+    const ICONO = "💡";
+
+    function render(data) {
+      // tarjetas de luces
+      document.getElementById("luces").innerHTML = LUCES.map(n => {
+        const on = data.luces[n];
+        return `<div class="luz-card ${on ? 'on' : ''}">
+                  <div class="bombilla">${ICONO}</div>
+                  <div class="luz-nombre">${n}</div>
+                  <div class="luz-estado">${on ? 'ENCENDIDA' : 'apagada'}</div>
+                </div>`;
+      }).join("");
+
+      // botones por luz
+      document.getElementById("botones").innerHTML = LUCES.map(n => `
+        <div class="col">
+          <button class="on-btn"  onclick="accion('encender','${n}')">Encender ${n}</button>
+          <button class="off-btn" onclick="accion('apagar','${n}')">Apagar ${n}</button>
+        </div>`).join("");
+
+      // log + estado del botón undo
+      document.getElementById("log").innerHTML = `<span class="linea">› ${data.mensaje}</span>`;
+      document.getElementById("undoBtn").disabled = !data.hayHistorial;
+    }
+
+    async function accion(tipo, luz) {
+      const r = await fetch(`/api/${tipo}/${luz}`, { method: "POST" });
+      render(await r.json());
+    }
+
+    async function undo() {
+      const r = await fetch(`/api/undo`, { method: "POST" });
+      render(await r.json());
+    }
+
+    // estado inicial
+    fetch("/api/estado").then(r => r.json()).then(render);
+  </script>
+</body>
+</html>
